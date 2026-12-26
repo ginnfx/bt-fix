@@ -14,7 +14,7 @@
 
 set -uo pipefail
 
-readonly VERSION="1.0.0"
+readonly VERSION="1.0.1"
 readonly MODPROBE_CONF="/etc/modprobe.d/bt-fix-btusb.conf"
 readonly UDEV_RULE="/etc/udev/rules.d/90-bt-fix-no-autosuspend.rules"
 readonly TLP_CONF="/etc/tlp.d/90-bt-fix.conf"
@@ -209,7 +209,7 @@ analyze_power() {
   if [[ -n "$BT_DEV" && "$(cat "$BT_DEV/power/control" 2>/dev/null)" == "auto" ]]; then
     finding "USB autosuspend is ON for the Bluetooth device. That's the classic cause of it vanishing."
   fi
-  [[ "$(cat /sys/module/btusb/parameters/enable_autosuspend 2>/dev/null)" == "Y" ]] && finding "The btusb driver has autosuspend enabled."
+  [[ "$(cat /sys/module/btusb/parameters/enable_autosuspend 2>/dev/null)" == "Y" ]] && finding "The btusb driver has autosuspend enabled. It turns this on itself, so usbcore.autosuspend=-1 doesn't stop it."
   if have tuned-adm && tuned-adm active 2>/dev/null | grep -qiE 'powersave|battery'; then
     finding "tuned is on a power-saving profile, which can push USB devices to sleep."
   fi
@@ -230,7 +230,7 @@ analyze_log() {
   ((errors > 0)) && finding "The chip reported ${errors} errors/timeouts this boot. It's getting stuck; a full power drain usually clears it (see the manual steps)."
   if [[ -n "$BT_PORT" ]]; then
     disconnects="$(grep -cE "usb ${BT_PORT}: USB disconnect" <<<"$KLOG")"
-    ((disconnects > 0)) && finding "The Bluetooth device fell off the USB bus ${disconnects} times this boot (port ${BT_PORT})."
+    ((disconnects > 0)) && finding "The Bluetooth device fell off the USB bus this boot (${disconnects}x, port ${BT_PORT})."
   fi
   return 0
 }
@@ -364,12 +364,12 @@ fix_service() {
 
 vendor_firmware_packages() {
   case "$BT_VENDOR" in
-    Intel) echo "iwlwifi-mvm-firmware" ;;
+    Intel) echo "iwlbluetooth-firmware iwlwifi-mvm-firmware" ;;
     MediaTek) echo "mt7xxx-firmware" ;;
     Realtek) echo "realtek-firmware" ;;
     "Qualcomm Atheros") echo "atheros-firmware qcom-firmware" ;;
     Broadcom) echo "brcmfmac-firmware" ;;
-    *) echo "iwlwifi-mvm-firmware mt7xxx-firmware realtek-firmware atheros-firmware" ;;
+    *) echo "iwlbluetooth-firmware mt7xxx-firmware realtek-firmware atheros-firmware" ;;
   esac
 }
 
